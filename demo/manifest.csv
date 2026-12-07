@@ -1,0 +1,15 @@
+file,category,loop
+impact_wood_heavy.wav,sfx,no
+metal_clang.wav,sfx,no
+footstep_stone_01.wav,sfx,no
+shield_hit.wav,sfx,no
+bell_heavy.wav,sfx,no
+pickaxe_stone.wav,sfx,no
+plank_drop.wav,sfx,no
+door_knock.wav,sfx,no
+door_close.wav,sfx,no
+coins_pouch.wav,sfx,no
+ui_confirm.wav,ui,no
+ui_toggle.wav,ui,no
+ui_notify.wav,ui,no
+hearth_loop.wav,ambience,yes

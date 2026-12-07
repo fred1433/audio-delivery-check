@@ -1,0 +1,61 @@
+# Default mobile delivery profile, editable.
+# Every value below is a demonstration setting, not a published standard.
+name: default mobile delivery profile
+
+format:
+  container: wav
+  sample_rate: 48000
+  bit_depth: 24
+
+true_peak_max_dbtp: -1.0
+
+head_silence:
+  threshold_dbfs: -60    # the sound starts at the first sample above this
+  max_ms: 5              # more silence than this before the sound is trimmed
+  fade_in_ms: 3          # micro fade-in kept before the onset after trimming
+
+tail:
+  threshold_dbfs: -70    # trailing silence is reported, never cut
+  listen_after_ms: 100   # a quiet tail longer than this is marked Listen
+
+edges:
+  max_dbfs: -30          # first or last sample further from zero than this, without a fade
+
+dc_offset_max_dbfs: -50
+
+clipping:
+  level_dbfs: -0.01
+  min_run: 3             # consecutive samples at full scale
+
+loop_seam:
+  max_jump_ratio: 6      # step across the seam vs RMS of the steps in the 50 ms around it
+  max_slope_ratio: 6
+  max_rms_delta_db: 3    # level of the last 50 ms vs the first 50 ms
+
+loudness:
+  integrate_min_seconds: 3
+
+fix:
+  true_peak_target_dbtp: -1.2   # linear gain only, never a limiter
+
+categories:
+  sfx:
+    channels: 1
+    loudness: max_momentary
+    tolerance_lu: 2
+  ui:
+    channels: 1
+    loudness: max_momentary
+    tolerance_lu: 2
+  voice:
+    channels: 1
+    loudness: max_momentary
+    tolerance_lu: 2
+  music:
+    channels: 2
+    loudness: integrated
+    tolerance_lu: 2
+  ambience:
+    channels: 2
+    loudness: integrated
+    tolerance_lu: 2

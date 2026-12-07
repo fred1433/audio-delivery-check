@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Audio delivery check: every sound file, received like a shipment</title>
+<meta name="description" content="A delivery of game sound files measured against a profile: safe fixes applied and re-measured, the rest returned with the reason.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="ink" x="-10%" y="-20%" width="120%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.35" numOctaves="1" seed="8" result="m"/>
+      <feColorMatrix in="m" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.75" result="mask"/>
+      <feComposite in="d" in2="mask" operator="in"/>
+    </filter>
+    <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="4" stroke="#C27D24" stroke-width="1.4"/>
+    </pattern>
+    <pattern id="hatch-gold" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+      <line x1="0" y1="0" x2="0" y2="4" stroke="#B38728" stroke-width="1"/>
+    </pattern>
+  </defs>
+</svg>
+
+<main>
+  <header class="masthead">
+    <h1>Every sound file, received like a shipment</h1>
+    <p class="instrument">JavaScript and ffmpeg, <span data-field="summary.received"></span> CC0 sounds from Kenney and OpenGameArt, defects injected for the test, fixes limited to format, head silence, gain and identical channels.</p>
+    <div class="masthead-row">
+      <p class="lede">Before anyone listens, each file in a delivery is measured against a profile. What can be corrected without touching the sound is corrected, then measured again. The rest goes back to the vendor with the reason and the number.</p>
+      <dl class="tally" aria-label="This delivery">
+        <div><dt>received</dt><dd data-field="summary.received"></dd></div>
+        <div class="t-pass"><dt>passed</dt><dd data-field="summary.passed"></dd></div>
+        <div class="t-fix"><dt>fixed</dt><dd data-field="summary.fixed"></dd></div>
+        <div class="t-ret"><dt>returned</dt><dd data-field="summary.returned"></dd></div>
+      </dl>
+    </div>
+  </header>
+
+  <section class="register" aria-labelledby="reg-title">
+    <div class="register-head">
+      <h2 id="reg-title">The receiving register</h2>
+      <p class="register-note"><span data-field="summary.expected"></span> files expected by the manifest, <span data-field="summary.missing"></span> not received, <span data-field="summary.listen"></span> marked to listen. Waveforms on a decibel scale; lines open on click.</p>
+    </div>
+    <div class="ledger" role="table" aria-label="Files received">
+      <div class="ledger-cols" role="row">
+        <span role="columnheader" class="c-no">No.</span>
+        <span role="columnheader" class="c-file">File</span>
+        <span role="columnheader" class="c-wave">As received</span>
+        <span role="columnheader" class="c-num">True peak</span>
+        <span role="columnheader" class="c-num">Loudness, LUFS</span>
+        <span role="columnheader" class="c-num">Silence before</span>
+        <span role="columnheader" class="c-fmt">Format</span>
+        <span role="columnheader" class="c-stamp">Entry</span>
+      </div>
+      <div id="rows"></div>
+    </div>
+    <p class="caveat">Checked means measured against a delivery profile. It says nothing about whether a sound is right: that stays with the ear, and with how the engine imports it.</p>
+  </section>
+
+  <section class="intake" aria-labelledby="try-title">
+    <h2 id="try-title">Check a file of your own</h2>
+    <div class="intake-grid">
+      <div>
+        <label class="dropzone" id="dropzone" for="file-input" tabindex="0">
+          <span class="dz-title">Drop a WAV. It is measured in this browser; nothing is uploaded.</span>
+          <span class="dz-sub">Or click to choose one. The header is read directly, so the rate and bit depth are the file's own.</span>
+          <input id="file-input" type="file" accept=".wav,audio/wav,audio/x-wav,audio/wave">
+        </label>
+        <fieldset class="cat-pick">
+          <legend>Measured as</legend>
+          <label><input type="radio" name="cat" value="sfx" checked> SFX</label>
+          <label><input type="radio" name="cat" value="ui"> UI</label>
+          <label><input type="radio" name="cat" value="voice"> Voice</label>
+          <label><input type="radio" name="cat" value="music"> Music</label>
+          <label><input type="radio" name="cat" value="ambience"> Ambience</label>
+          <label class="loop-pick"><input type="checkbox" id="loop-pick"> It loops</label>
+        </fieldset>
+      </div>
+      <div class="intake-out" id="intake-out" aria-live="polite">
+        <p class="intake-empty">Your file's line appears here, measured with the same code as the register above. One file alone has no lot to compare its loudness with, so that check is left out.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="method" aria-labelledby="how-title">
+    <h2 id="how-title">How it works</h2>
+    <div class="method-grid">
+      <div>
+        <h3>The profile</h3>
+        <p class="small">A default mobile delivery profile, editable in <code>profile.yaml</code>. Every value is a demonstration setting, not a published standard.</p>
+        <ul class="profile" id="profile-list"></ul>
+      </div>
+      <div>
+        <h3>Corrected, or sent back</h3>
+        <p class="small">The command corrects only what leaves the sound's intent alone, and measures the file again afterwards:</p>
+        <ul class="plain">
+          <li>container, rate and bit depth, to WAV <span data-field="profile.format.sample_rate" data-unit="khz"></span> kHz <span data-field="profile.format.bit_depth"></span>-bit (dither only when samples were processed)</li>
+          <li>silence before the sound, trimmed with a <span data-field="profile.head_silence.fade_in_ms"></span> ms fade-in; never on a loop</li>
+          <li>true peak over the limit, by a linear gain change; never a limiter</li>
+          <li>two identical channels on a mono category, folded without loss</li>
+        </ul>
+        <p class="small">Everything else goes back with its measurement: stereo that is really stereo, clipping already in the file, a cut tail, a seam that jumps, a rate below <span data-field="profile.format.sample_rate" data-unit="khz"></span> kHz, a name the manifest does not know.</p>
+        <h3>Run it on a folder</h3>
+        <pre class="cmd"><code>git clone https://github.com/fred1433/audio-delivery-check
+cd audio-delivery-check
+node bin/audio-delivery-check.js demo/delivery \
+  --profile profile.yaml --manifest demo/manifest.csv</code></pre>
+        <p class="small">Node 20 or later and ffmpeg. It writes <code>report.json</code>, <code>report.csv</code> and the corrected files in <code>checked/fixed/</code>. On every file, the tests compare true peak and loudness with ffmpeg's own meter.</p>
+        <p class="links"><a href="https://github.com/fred1433/audio-delivery-check">Source code, MIT</a> <a href="data/report.csv" download>report.csv</a> <a href="data/report.json">report.json</a></p>
+      </div>
+    </div>
+    <div class="limits">
+      <h3>What the numbers do not say</h3>
+      <ul class="plain" id="notes-list"></ul>
+    </div>
+    <div class="credits">
+      <h3>Where the sounds come from</h3>
+      <p class="small">All CC0. The sources are Ogg and WAV files, converted to WAV to build this demonstration delivery; levels were matched and the defects added on purpose. Every step is listed per file in <code>provenance.json</code>.</p>
+      <table class="credit-table" id="credits"><thead><tr><th>File</th><th>Source</th><th>Author</th><th>Licence</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+</main>
+
+<footer class="colophon">
+  <p>Built by Frederic de Lavenne de Choulot, The AI Pipe.</p>
+  <p>To reply in writing: <a href="mailto:frederic@theaipipe.com">frederic@theaipipe.com</a></p>
+  <p class="quiet">If you would rather talk: <a href="https://cal.theaipipe.com">cal.theaipipe.com</a></p>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

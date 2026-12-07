@@ -1,0 +1,13 @@
+{
+  "name": "audio-delivery-check",
+  "version": "0.3.0",
+  "description": "Measure a folder of game audio files against a delivery profile, apply the safe fixes, return the rest with the measurement.",
+  "type": "module",
+  "bin": { "audio-delivery-check": "bin/audio-delivery-check.js" },
+  "scripts": {
+    "test": "node --test test/",
+    "demo": "node bin/audio-delivery-check.js demo/delivery --profile profile.yaml --manifest demo/manifest.csv --provenance demo/provenance.json --out demo/checked"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}

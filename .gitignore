@@ -1,0 +1,8 @@
+node_modules/
+checked/
+demo/checked/
+demo/reference/
+web/core/
+web/data/
+web/audio/
+.DS_Store
