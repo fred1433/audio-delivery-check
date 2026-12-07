@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync, existsSyn
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseWav, writeWavPcm } from '../src/wav.js';
+import { cleanLoop48k } from '../demo/source-loop.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
@@ -40,16 +41,17 @@ function seamPreview(path, out) {
 const loop = report.files.find((f) => f.loop);
 if (loop) {
   seamPreview(join(root, 'demo/delivery', loop.file), join(here, 'audio/seam_received.wav'));
-  const ref = join(root, 'demo/reference/hearth_loop_source_48k.wav');
-  if (existsSync(ref)) {
-    seamPreview(ref, join(here, 'audio/seam_source.wav'));
-    // drawing only: 5 ms either side of the source's loop point
-    const a = parseWav(readFileSync(ref));
-    const k = Math.round(a.sampleRate * 0.005), x = a.channelData[0];
-    const r4 = (v) => Math.round(v * 10000) / 10000;
-    writeFileSync(join(here, 'data/source_seam.json'), JSON.stringify({
-      end: Array.from(x.subarray(a.frames - k)).map(r4), start: Array.from(x.subarray(0, k)).map(r4),
-    }));
-  }
+  // the same point in the clean 48 kHz source loop, rebuilt from demo/sources
+  const clean = cleanLoop48k();
+  const refPath = join(here, 'audio', '.source_loop.wav');
+  writeFileSync(refPath, writeWavPcm(clean.channelData, 48000, { bitDepth: 24, dither: true, seed: 99 }));
+  seamPreview(refPath, join(here, 'audio/seam_source.wav'));
+  rmSync(refPath);
+  // drawing only: 5 ms either side of the source's loop point
+  const k = Math.round(48000 * 0.005), x = clean.channelData[0];
+  const r4 = (v) => Math.round(v * 10000) / 10000;
+  writeFileSync(join(here, 'data/source_seam.json'), JSON.stringify({
+    end: Array.from(x.subarray(clean.frames - k)).map(r4), start: Array.from(x.subarray(0, k)).map(r4),
+  }));
 }
 console.log('web/ assembled from demo/checked');

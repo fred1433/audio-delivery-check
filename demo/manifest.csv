@@ -1,7 +1,8 @@
 file,category,loop
-impact_wood_heavy.wav,sfx,no
 metal_clang.wav,sfx,no
 footstep_stone_01.wav,sfx,no
+footstep_carpet_01.wav,sfx,no
+impact_wood_light.wav,sfx,no
 shield_hit.wav,sfx,no
 bell_heavy.wav,sfx,no
 pickaxe_stone.wav,sfx,no

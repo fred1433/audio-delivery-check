@@ -2,7 +2,7 @@
 // The "check a file" section runs the same measuring code (core/) on a file in this browser.
 import { parseWav, WavError } from './core/wav.js';
 import { measure } from './core/measure.js';
-import { evaluate, stateOf, categoryRule, loudnessFor } from './core/rules.js';
+import { evaluate, stateOf, categoryRule, loudnessFor, median } from './core/rules.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -170,6 +170,7 @@ function entryPanel(f) {
   let notes = '';
   if (prov.injected_defect) notes += `<dt>Injected for the test</dt><dd class="injected">${esc(prov.injected_defect)}</dd>`;
   notes += `<dt>Measured against the profile</dt><dd>${issuesList(f.issues)}</dd>`;
+  notes += `<dt>Other measurements, as received</dt><dd class="small">${fmt(m.duration_s, 2)} s, sample peak ${field(file, 'before.sample_peak_dbfs', 1, true, m.sample_peak_dbfs)} dBFS, max short-term ${field(file, 'before.max_short_term_lufs', 1, false, m.max_short_term_lufs)} LUFS${m.integrated_lufs != null ? `, integrated ${field(file, 'before.integrated_lufs', 1, false, m.integrated_lufs)} LUFS` : ''}; the last ${fmt(m.end_window_ms, 0)} ms at ${field(file, 'before.end_level_dbfs', 1, false, m.end_level_dbfs)} dBFS.</dd>`;
   if (f.after) {
     notes += `<dt>Measured again after the correction</dt><dd><div class="measured">
       <span>${field(file, 'after.true_peak_dbtp', 1, true, f.after.true_peak_dbtp)} dBTP<small>true peak</small></span>
@@ -180,7 +181,7 @@ function entryPanel(f) {
       <span>${f.after.channels === 1 ? 'mono' : 'stereo'}<small>channels</small></span></div></dd>`;
     notes += `<dt>What the command did</dt><dd><ul>${f.fixes_applied.map((x) => `<li>${esc(x).replace(/(^|\s)-(?=\d)/g, `$1${MINUS}`)}</li>`).join('')}</ul></dd>`;
     if (f.integrity?.checked) {
-      notes += `<dt>Sample check</dt><dd>${field(file, 'integrity.frames_compared', 0, false, f.integrity.frames_compared)} samples compared with the original: none differs by more than ${field(file, 'integrity.max_difference_lsb24', 2, false, f.integrity.max_difference_lsb24)} LSB at 24 bit once the stated gain is applied. Outside the trimmed head, the sound is the vendor's own.</dd>`;
+      notes += `<dt>Sample check</dt><dd>${field(file, 'integrity.frames_compared', 0, false, f.integrity.frames_compared)} samples compared with the original: none differs by more than ${field(file, 'integrity.max_difference_lsb24', 2, false, f.integrity.max_difference_lsb24)} LSB at 24 bit once the stated gain is applied.${f.integrity.head_trimmed ? ' Outside the trimmed head, the sound is the vendor\'s own.' : ' The sound is the vendor\'s own.'}</dd>`;
     }
   }
   if (f.vendor_line) {
@@ -188,7 +189,7 @@ function entryPanel(f) {
   }
   if (prov.source) {
     const steps = (prov.transformations || []).filter((t) => !t.startsWith('injected'));
-    notes += `<dt>Where it comes from</dt><dd><a href="${esc(prov.url)}">${esc(prov.source)}</a> by ${esc(prov.author.replace(/ \(.*\)$/, ''))}, ${esc(prov.source_file)}, CC0.${prov.note ? ' ' + esc(prov.note) : ''}</dd>`;
+    notes += `<dt>Where it comes from</dt><dd><a href="${esc(prov.url)}">${esc(prov.source)}</a> by ${esc(prov.author.replace(/ \(.*\)$/, ''))}, ${esc(prov.source_file)}, CC0.${prov.note ? ' ' + esc(prov.note).replace(/(^|[\s(])-(?=\d)/g, `$1${MINUS}`) : ''}</dd>`;
   }
   return `<div class="entry" role="region" aria-label="${esc(file)} in detail"><div class="panel">${left}</div><div class="panel"><dl class="notes">${notes}</dl></div></div>`;
 }
@@ -236,12 +237,13 @@ function renderMethod() {
     `Loudness compared inside each category, within ${tol} LU of the category median: max momentary for ${byLoud('max_momentary')}; integrated for ${byLoud('integrated')}, on files of ${pf('loudness.integrate_min_seconds')} s and more`,
     `At most ${pf('head_silence.max_ms')} ms under ${pf('head_silence.threshold_dbfs')} dBFS before the sound`,
     `Silence after the sound, under ${pf('tail.threshold_dbfs')} dBFS: reported, marked Listen past ${pf('tail.listen_after_ms')} ms, never cut`,
-    `First and last sample no louder than ${pf('edges.max_dbfs')} dBFS, otherwise a likely click`,
-    `DC offset under ${pf('dc_offset_max_dbfs')} dBFS; no run of ${pf('clipping.min_run')} samples at full scale`,
+    `No click at the edges: first and last sample under ${pf('edges.max_dbfs')} dBFS, and the last ${pf('edges.end_window_ms')} ms under ${pf('edges.end_level_max_dbfs')} dBFS unless they fade out; a sound that stops on a DC step is returned`,
+    `DC offset under ${pf('dc_offset.max_dbfs')} dBFS, on files of ${pf('dc_offset.min_seconds')} s and more`,
+    `No run of ${pf('clipping.min_run')} samples flat at the file's own peak, which also catches clipping that was turned down afterwards`,
     `Loops: the step and the slope across the seam under ${pf('loop_seam.max_jump_ratio')}x their neighbours, the level on each side within ${pf('loop_seam.max_rms_delta_db')} dB`,
     'Names compared with a manifest (file, category, loop): missing, misnamed, unexpected',
   ].map((t) => `<li>${t}</li>`).join('');
-  $('#notes-list').innerHTML = REPORT.notes.map((t) => `<li>${esc(t)}</li>`).join('')
+  $('#notes-list').innerHTML = REPORT.notes.filter((t) => !t.startsWith('Checked means')).map((t) => `<li>${esc(t)}</li>`).join('')
     + '<li>A loop with no numeric jump can still be a poor musical join: every loop is marked Listen.</li>'
     + '<li>A WAV that measures clean can still change on import into an engine (compression, rate, channels). Nothing here is measured inside an engine.</li>';
   const seen = new Set();
@@ -297,47 +299,64 @@ document.addEventListener('click', async (e) => {
   }
 });
 
-// check a file of your own
-let lastAudio = null, lastName = '';
+// check files of your own, measured in this browser
+const MAX_FILES = 40;
+let dropped = []; // { name, audio, m: { false: measure, true: measure } }
+function measured(d, loop) {
+  if (!d.m[loop]) d.m[loop] = measure(d.audio, PROFILE, { loop });
+  return d.m[loop];
+}
 function renderIntake() {
   const out = $('#intake-out');
-  if (!lastAudio) return;
+  const ok = dropped.filter((d) => d.audio);
+  const bad = dropped.filter((d) => d.error);
+  if (!dropped.length) return;
   const category = document.querySelector('input[name="cat"]:checked').value;
   const loop = $('#loop-pick').checked;
-  const m = measure(lastAudio, PROFILE, { loop });
-  const issues = evaluate(m, { file: lastName, category, loop }, PROFILE, {});
-  let state = stateOf(issues);
-  if (state === 'Fixed') state = 'Fixable';
-  const f = { file: lastName, category, loop, issues, listen: issues.some((i) => i.action === 'listen') };
   const rule = categoryRule(PROFILE, category);
-  const lv = loudnessFor(m, rule);
-  out.innerHTML = `${rowLine(f, 0, m, state, { press: false, numbered: false })}
-    <div class="detail">${issuesList(issues, 'Fixable')}
-    <p class="small">${fmt(m.duration_s, 2)} s, sample peak ${fmt(m.sample_peak_dbfs, 1)} dBFS, max short-term ${fmt(m.max_short_term_lufs, 1)} LUFS${m.integrated_lufs != null ? `, integrated ${fmt(m.integrated_lufs, 1)} LUFS` : `, integrated: ${esc(m.integrated_note)}`}${m.stereo ? `, L/R correlation ${fmt(m.stereo.correlation, 2)}` : ''}. ${state === 'Fixable' ? 'The command line tool applies the corrections marked Fixable and measures the file again; this page only measures.' : ''} ${Number.isFinite(lv) ? '' : ''}</p></div>`;
-  out.querySelector('.file button').setAttribute('tabindex', '-1');
+  const ms = ok.map((d) => measured(d, loop));
+  // three files or more make a lot: each is compared with the median of the others' loudness
+  const med = ms.length >= 3 ? median(ms.map((m) => loudnessFor(m, rule))) : null;
+  const rows = ok.map((d, k) => {
+    const m = ms[k];
+    const issues = evaluate(m, { file: d.name, category, loop }, PROFILE, { median: med });
+    let state = stateOf(issues);
+    if (state === 'Fixed') state = 'Fixable';
+    const f = { file: d.name, category, loop, issues, listen: issues.some((i) => i.action === 'listen') };
+    return `<div class="intake-row">${rowLine(f, k, m, state, { press: false, numbered: false })}
+      <div class="detail">${issuesList(issues, 'Fixable')}
+      <p class="small">${fmt(m.duration_s, 2)} s, sample peak ${fmt(m.sample_peak_dbfs, 1, true)} dBFS, max short-term ${fmt(m.max_short_term_lufs, 1)} LUFS${m.integrated_lufs != null ? `, integrated ${fmt(m.integrated_lufs, 1)} LUFS` : m.integrated_note ? `, integrated: ${esc(m.integrated_note)}` : ''}${m.stereo ? `, L/R correlation ${fmt(m.stereo.correlation, 2)}` : ''}.</p></div></div>`;
+  }).join('');
+  const errors = bad.map((d) => `<p class="intake-error">${esc(d.name)}: ${esc(d.error)} Export it as WAV (PCM or float) and drop it again.</p>`).join('');
+  const lot = ok.length >= 3
+    ? `<p class="small intake-lot">${ok.length} files measured as ${esc(category)}; loudness compared with their median, ${fmt(med, 1)} LUFS.</p>`
+    : ok.length ? `<p class="small intake-lot">${ok.length === 1 ? 'One file' : 'Two files'}: no lot to compare loudness with. Drop three or more together for that check.</p>` : '';
+  const fixable = rows.includes('aria-label="Fixable"') ? '<p class="small">The command line tool applies the corrections marked Fixable and measures each file again; this page only measures.</p>' : '';
+  out.innerHTML = lot + rows + errors + fixable;
+  out.querySelectorAll('.file button').forEach((b) => b.setAttribute('tabindex', '-1'));
 }
-async function takeFile(file) {
+async function takeFiles(list) {
   const out = $('#intake-out');
-  if (!file) return;
-  out.innerHTML = `<p class="intake-empty">Measuring ${esc(file.name)}...</p>`;
+  const files = Array.from(list || []).slice(0, MAX_FILES);
+  if (!files.length) return;
+  out.innerHTML = `<p class="intake-empty">Measuring ${files.length === 1 ? esc(files[0].name) : files.length + ' files'}...</p>`;
   await new Promise((r) => setTimeout(r, 30));
-  try {
-    const buf = await file.arrayBuffer();
-    lastAudio = parseWav(buf);
-    lastName = file.name;
-    renderIntake();
-  } catch (err) {
-    lastAudio = null;
-    const msg = err instanceof WavError ? err.message : 'This file could not be read.';
-    out.innerHTML = `<p class="intake-error">${esc(file.name)}: ${esc(msg)} Export it as WAV (PCM or float) and drop it again.</p>`;
+  dropped = [];
+  for (const file of files) {
+    try {
+      dropped.push({ name: file.name, audio: parseWav(await file.arrayBuffer()), m: {} });
+    } catch (err) {
+      dropped.push({ name: file.name, error: err instanceof WavError ? err.message : 'This file could not be read.' });
+    }
   }
+  renderIntake();
 }
 function wireIntake() {
   const dz = $('#dropzone'), input = $('#file-input');
-  input.addEventListener('change', () => takeFile(input.files[0]));
+  input.addEventListener('change', () => takeFiles(input.files));
   ['dragenter', 'dragover'].forEach((t) => dz.addEventListener(t, (e) => { e.preventDefault(); dz.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((t) => dz.addEventListener(t, () => dz.classList.remove('over')));
-  dz.addEventListener('drop', (e) => { e.preventDefault(); takeFile(e.dataTransfer.files[0]); });
+  dz.addEventListener('drop', (e) => { e.preventDefault(); takeFiles(e.dataTransfer.files); });
   dz.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
   document.querySelectorAll('input[name="cat"], #loop-pick').forEach((el) => el.addEventListener('change', renderIntake));
 }

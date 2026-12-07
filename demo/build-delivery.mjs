@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { parseWav, writeWavPcm } from '../src/wav.js';
 import { measure, truePeak, toDb } from '../src/measure.js';
 import { parseProfileYaml } from '../src/profile.js';
+import { cleanLoop48k, RESAMPLE } from './source-loop.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SRC = join(here, 'sources');
@@ -21,24 +22,26 @@ const TARGET = { sfx: -28, ui: -16 }; // max momentary each file is level-matche
 const PACKS = {
   'kenney-impact-sounds': { title: 'Impact Sounds (1.0)', url: 'https://kenney.nl/assets/impact-sounds', author: 'Kenney (kenney.nl)' },
   'kenney-interface-sounds': { title: 'Interface Sounds (1.0)', url: 'https://kenney.nl/assets/interface-sounds', author: 'Kenney (kenney.nl)' },
-  'kenney-rpg-audio': { title: 'RPG Audio', url: 'https://kenney.nl/assets/rpg-audio', author: 'Kenney Vleugels (kenney.nl)' },
+  'kenney-rpg-audio': { title: 'RPG Audio', url: 'https://kenney.nl/assets/rpg-audio', author: 'Kenney (kenney.nl)' },
   'opengameart-fireplace-loop': { title: 'Fireplace Sound loop', url: 'https://opengameart.org/content/fireplace-sound-loop', author: 'PagDev (OpenGameArt.org)' },
 };
 
 const ITEMS = [
-  { out: 'impact_wood_heavy.wav', src: 'kenney-impact-sounds/impactWood_heavy_000.ogg', cat: 'sfx' },
-  { out: 'pickaxe_stone.wav', src: 'kenney-impact-sounds/impactMining_000.ogg', cat: 'sfx' },
-  { out: 'bell_heavy.wav', src: 'kenney-impact-sounds/impactBell_heavy_000.ogg', cat: 'sfx' },
-  { out: 'plank_drop.wav', src: 'kenney-impact-sounds/impactPlank_medium_001.ogg', cat: 'sfx' },
-  { out: 'footstep_stone_01.wav', src: 'kenney-impact-sounds/footstep_concrete_000.ogg', cat: 'sfx',
-    peakAt: -0.4, defect: 'True peak above -1 dBTP: level set so that its sharp transient peaks at -0.4 dBTP.' },
-  { out: 'metal_clang.wav', src: 'kenney-impact-sounds/impactMetal_medium_000.ogg', cat: 'sfx', headSilenceMs: 80,
+  { out: 'metal_clang.wav', src: 'kenney-impact-sounds/impactMetal_light_000.ogg', cat: 'sfx', headSilenceMs: 80,
     defect: '80 ms of digital silence added before the sound.' },
+  { out: 'footstep_stone_01.wav', src: 'kenney-impact-sounds/footstep_concrete_000.ogg', cat: 'sfx', level: -29,
+    defect: null, note: 'Nothing added: the source file as published ends on a constant offset, a DC step. Level matched 1 LU under the lot so that its true peak stays under -1 dBTP.' },
+  { out: 'footstep_carpet_01.wav', src: 'kenney-impact-sounds/footstep_carpet_000.ogg', cat: 'sfx',
+    peakAt: -0.4, defect: 'True peak above -1 dBTP: level set so that its sharp transient peaks at -0.4 dBTP.' },
+  { out: 'impact_wood_light.wav', src: 'kenney-impact-sounds/impactWood_light_000.ogg', cat: 'sfx' },
   { out: 'shield_hit.wav', src: 'kenney-impact-sounds/impactPlate_light_003.ogg', cat: 'sfx', dualMono16: true,
     defect: 'Delivered as 16-bit stereo with two identical channels.' },
+  { out: 'bell_heavy.wav', src: 'kenney-impact-sounds/impactBell_heavy_000.ogg', cat: 'sfx' },
+  { out: 'pickaxe_stone.wav', src: 'kenney-impact-sounds/impactMining_000.ogg', cat: 'sfx' },
+  { out: 'plank_drop.wav', src: 'kenney-impact-sounds/impactPlank_medium_001.ogg', cat: 'sfx' },
   { out: 'Door Knock.wav', src: 'kenney-impact-sounds/impactWood_medium_000.ogg', cat: 'sfx',
     defect: 'Named "Door Knock.wav" where the manifest expects door_knock.wav.' },
-  { out: 'impact_wood_heavy_take2.wav', src: 'kenney-impact-sounds/impactWood_heavy_003.ogg', cat: 'sfx',
+  { out: 'impact_wood_light_take2.wav', src: 'kenney-impact-sounds/impactWood_light_002.ogg', cat: 'sfx',
     defect: 'A file nobody asked for: not in the manifest.' },
   { out: 'coins_pouch.ogg', src: 'kenney-rpg-audio/handleCoins.ogg', copy: true,
     defect: null, note: 'Delivered exactly as published: Ogg Vorbis, 48 kHz, stereo.' },
@@ -59,20 +62,7 @@ function ffmpegF32(src, filters, dir, name) {
   return parseWav(readFileSync(out));
 }
 
-function writeF32(channelData, rate, path) {
-  const ch = channelData.length, n = channelData[0].length;
-  const buf = Buffer.alloc(44 + n * ch * 4);
-  buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * ch * 4, 4); buf.write('WAVE', 8);
-  buf.write('fmt ', 12); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(3, 20); buf.writeUInt16LE(ch, 22);
-  buf.writeUInt32LE(rate, 24); buf.writeUInt32LE(rate * ch * 4, 28); buf.writeUInt16LE(ch * 4, 32); buf.writeUInt16LE(32, 34);
-  buf.write('data', 36); buf.writeUInt32LE(n * ch * 4, 40);
-  let p = 44;
-  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { buf.writeFloatLE(channelData[c][i], p); p += 4; }
-  writeFileSync(path, buf);
-}
-
 const scale = (channels, db) => { const g = Math.pow(10, db / 20); return channels.map((x) => x.map((v) => v * g)); };
-const RESAMPLE = 'aresample=48000:filter_size=64:cutoff=0.97';
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -89,18 +79,9 @@ for (const it of ITEMS) {
     steps.push('none: copied byte for byte');
   } else if (it.loop) {
     // Resample the loop as a circle (wrap-around padding) so the 48 kHz version still loops cleanly.
-    const a = parseWav(readFileSync(srcPath));
-    const n = a.frames, pad = 2 * a.sampleRate;
-    const padded = a.channelData.map((x) => {
-      const y = new Float32Array(n + 2 * pad);
-      y.set(x.subarray(n - pad), 0); y.set(x, pad); y.set(x.subarray(0, pad), pad + n);
-      return y;
-    });
-    writeF32(padded, a.sampleRate, join(tmp, 'loop_padded.wav'));
-    const r = ffmpegF32(join(tmp, 'loop_padded.wav'), [RESAMPLE], tmp, 'loop_48k.wav');
-    const n48 = Math.round((n * 48000) / a.sampleRate);
-    const clean = r.channelData.map((x) => x.slice(2 * 48000, 2 * 48000 + n48));
-    steps.push(`resampled ${a.sampleRate} Hz to 48 kHz as a circle (wrap-around padding), ${n} to ${n48} frames`);
+    const L = cleanLoop48k(srcPath);
+    const clean = L.channelData, n48 = L.frames;
+    steps.push(`resampled ${L.sourceRate} Hz to 48 kHz as a circle (wrap-around padding), ${L.sourceFrames} to ${n48} frames`);
     // Injected defect: cut the end between 10 and 300 ms early, where the jump to the first sample is largest.
     let best = 0, cut = 480;
     for (let k = 480; k <= 14400; k++) {
@@ -111,9 +92,6 @@ for (const it of ITEMS) {
     steps.push(`injected: last ${cut} frames (${(cut / 48).toFixed(1)} ms) removed`);
     writeFileSync(join(OUT, it.out), writeWavPcm(defective, 48000, { bitDepth: 24, dither: true, seed: seed++ }));
     steps.push('written as 24-bit WAV with TPDF dither');
-    // keep the clean 48 kHz loop for the page's comparison only (not part of the delivery)
-    mkdirSync(join(here, 'reference'), { recursive: true });
-    writeFileSync(join(here, 'reference', 'hearth_loop_source_48k.wav'), writeWavPcm(clean, 48000, { bitDepth: 24, dither: true, seed: 99 }));
   } else {
     const srcCh = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=channels', '-of', 'csv=p=0', srcPath], { encoding: 'utf8' }).trim());
     const filters = [];
@@ -128,12 +106,13 @@ for (const it of ITEMS) {
     if (!it.keepRate) { filters.push(RESAMPLE); steps.push('resampled 44.1 kHz to 48 kHz'); }
     const a = ffmpegF32(srcPath, filters, tmp, 'step.wav');
     const m = measure(a, P);
-    let gain = TARGET[it.cat] - m.max_momentary_lufs;
+    const target = it.level ?? TARGET[it.cat];
+    let gain = target - m.max_momentary_lufs;
     if (it.peakAt !== undefined) {
       gain = it.peakAt - toDb(truePeak(a.channelData).peak);
       steps.push(`injected: gain ${gain.toFixed(2)} dB, so the true peak lands at ${it.peakAt} dBTP`);
     } else {
-      steps.push(`gain ${gain.toFixed(2)} dB to a max momentary of ${TARGET[it.cat]} LUFS (level-matched with the rest of the lot)`);
+      steps.push(`gain ${gain.toFixed(2)} dB to a max momentary of ${target} LUFS (level-matched with the rest of the lot)`);
     }
     let data = scale(a.channelData, gain);
     if (it.headSilenceMs) {
@@ -169,4 +148,17 @@ for (const it of ITEMS) {
 }
 rmSync(tmp, { recursive: true, force: true });
 writeFileSync(join(here, 'provenance.json'), JSON.stringify(provenance, null, 1) + '\n');
+
+// CREDITS.md, from the same provenance table
+const lic = '[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)';
+let md = '# Credits\n\nEvery sound in `demo/` is CC0 1.0 (public domain dedication): free to use, change and redistribute, commercially or not. Credit is not required; it is given here anyway. The sources in `demo/sources/` are the files as downloaded, with each pack\'s licence file. `demo/delivery/` is built from them by `node demo/build-delivery.mjs`; every step and every defect added on purpose is listed below and in `demo/provenance.json`.\n\n';
+md += '| Delivered file | Source | Author | Licence | Redistribution |\n|---|---|---|---|---|\n';
+for (const [file, p] of Object.entries(provenance)) md += `| ${file} | [${p.source}](${p.url}), ${p.source_file} | ${p.author} | ${lic} | ${p.redistribution} |\n`;
+md += '\n## What was done to each file\n';
+for (const [file, p] of Object.entries(provenance)) {
+  md += `\n### ${file}\n\n${p.transformations.map((t) => `- ${t}`).join('\n')}\n`;
+  if (p.note) md += `- ${p.note}\n`;
+  if (p.injected_defect) md += `- Defect added on purpose: ${p.injected_defect}\n`;
+}
+writeFileSync(join(here, '..', 'CREDITS.md'), md);
 console.log(`built ${readdirSync(OUT).length} files in demo/delivery`);

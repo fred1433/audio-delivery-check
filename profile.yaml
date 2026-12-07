@@ -20,12 +20,16 @@ tail:
 
 edges:
   max_dbfs: -30          # first or last sample further from zero than this, without a fade
+  end_window_ms: 5       # the sound's last few milliseconds...
+  end_level_max_dbfs: -50  # ...must have come down under this level (RMS), or it stops on a step
 
-dc_offset_max_dbfs: -50
+dc_offset:
+  max_dbfs: -50          # mean of the whole file
+  min_seconds: 1         # under 1 s the mean is mostly the sound's own shape, not an offset
 
 clipping:
-  level_dbfs: -0.01
-  min_run: 3             # consecutive samples at full scale
+  min_run: 3             # consecutive samples flat at the file's own peak, within one step of its bit depth
+  min_peak_dbfs: -20     # files that peak lower are not checked for clipping
 
 loop_seam:
   max_jump_ratio: 6      # step across the seam vs RMS of the steps in the 50 ms around it

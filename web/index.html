@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Audio delivery check: every sound file, received like a shipment</title>
-<meta name="description" content="A delivery of game sound files measured against a profile: safe fixes applied and re-measured, the rest returned with the reason.">
+<meta name="description" content="A delivery of game sound files measured against a profile: limited corrections applied and measured again, the rest returned with the reason.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,25 +35,28 @@
 <main>
   <header class="masthead">
     <h1>Every sound file, received like a shipment</h1>
-    <p class="instrument">JavaScript and ffmpeg, <span data-field="summary.received"></span> CC0 sounds from Kenney and OpenGameArt, defects injected for the test, fixes limited to format, head silence, gain and identical channels.</p>
+    <p class="instrument">JavaScript and ffmpeg, <span data-field="summary.received"></span> CC0 sounds from Kenney and OpenGameArt. Most defects were added for the test; one came with a source as published.</p>
     <div class="masthead-row">
-      <p class="lede">Before anyone listens, each file in a delivery is measured against a profile. What can be corrected without touching the sound is corrected, then measured again. The rest goes back to the vendor with the reason and the number.</p>
+      <p class="lede">Before anyone listens, each file in a delivery is measured against a demonstration profile. Four corrections are allowed, then measured again: format, silence before the sound, gain, identical channels. Everything else goes back to the vendor with the reason and the number. Listening stays with the ear.</p>
+      <div class="tally-wrap">
       <dl class="tally" aria-label="This delivery">
         <div><dt>received</dt><dd data-field="summary.received"></dd></div>
         <div class="t-pass"><dt>passed</dt><dd data-field="summary.passed"></dd></div>
         <div class="t-fix"><dt>fixed</dt><dd data-field="summary.fixed"></dd></div>
         <div class="t-ret"><dt>returned</dt><dd data-field="summary.returned"></dd></div>
       </dl>
+      <a class="try-link" href="#try-title">Check WAV files of your own</a>
+      </div>
     </div>
   </header>
 
   <section class="register" aria-labelledby="reg-title">
     <div class="register-head">
       <h2 id="reg-title">The receiving register</h2>
-      <p class="register-note"><span data-field="summary.expected"></span> files expected by the manifest, <span data-field="summary.missing"></span> not received, <span data-field="summary.listen"></span> marked to listen. Waveforms on a decibel scale; lines open on click.</p>
+      <p class="register-note"><span data-field="summary.expected"></span> expected by the manifest, <span data-field="summary.missing"></span> not received, <span data-field="summary.unexpected"></span> unexpected, <span data-field="summary.listen"></span> to listen. Waveforms in decibels; lines open on click.</p>
     </div>
     <div class="ledger" role="table" aria-label="Files received">
-      <div class="ledger-cols" role="row">
+      <div role="rowgroup"><div class="ledger-cols" role="row">
         <span role="columnheader" class="c-no">No.</span>
         <span role="columnheader" class="c-file">File</span>
         <span role="columnheader" class="c-wave">As received</span>
@@ -62,20 +65,20 @@
         <span role="columnheader" class="c-num">Silence before</span>
         <span role="columnheader" class="c-fmt">Format</span>
         <span role="columnheader" class="c-stamp">Entry</span>
-      </div>
+      </div></div>
       <div id="rows"></div>
     </div>
     <p class="caveat">Checked means measured against a delivery profile. It says nothing about whether a sound is right: that stays with the ear, and with how the engine imports it.</p>
   </section>
 
   <section class="intake" aria-labelledby="try-title">
-    <h2 id="try-title">Check a file of your own</h2>
+    <h2 id="try-title">Check files of your own</h2>
     <div class="intake-grid">
       <div>
         <label class="dropzone" id="dropzone" for="file-input" tabindex="0">
-          <span class="dz-title">Drop a WAV. It is measured in this browser; nothing is uploaded.</span>
-          <span class="dz-sub">Or click to choose one. The header is read directly, so the rate and bit depth are the file's own.</span>
-          <input id="file-input" type="file" accept=".wav,audio/wav,audio/x-wav,audio/wave">
+          <span class="dz-title">Drop WAV files. They are measured in this browser; nothing is uploaded.</span>
+          <span class="dz-sub">Or click to choose. Each header is read directly, so the rate and bit depth are the file's own.</span>
+          <input id="file-input" type="file" multiple accept=".wav,audio/wav,audio/x-wav,audio/wave">
         </label>
         <fieldset class="cat-pick">
           <legend>Measured as</legend>
@@ -88,7 +91,7 @@
         </fieldset>
       </div>
       <div class="intake-out" id="intake-out" aria-live="polite">
-        <p class="intake-empty">Your file's line appears here, measured with the same code as the register above. One file alone has no lot to compare its loudness with, so that check is left out.</p>
+        <p class="intake-empty">Each file gets its line here, measured with the same code as the register above. Drop three or more together and their loudness is also compared with the lot's median.</p>
       </div>
     </div>
   </section>
@@ -103,14 +106,14 @@
       </div>
       <div>
         <h3>Corrected, or sent back</h3>
-        <p class="small">The command corrects only what leaves the sound's intent alone, and measures the file again afterwards:</p>
+        <p class="small">The command applies four limited corrections, measures the file again, and writes it only if it is then within the profile:</p>
         <ul class="plain">
-          <li>container, rate and bit depth, to WAV <span data-field="profile.format.sample_rate" data-unit="khz"></span> kHz <span data-field="profile.format.bit_depth"></span>-bit (dither only when samples were processed)</li>
+          <li>container, rate and bit depth, to WAV <span data-field="profile.format.sample_rate" data-unit="khz"></span> kHz <span data-field="profile.format.bit_depth"></span>-bit (TPDF dither only when samples are requantized)</li>
           <li>silence before the sound, trimmed with a <span data-field="profile.head_silence.fade_in_ms"></span> ms fade-in; never on a loop</li>
-          <li>true peak over the limit, by a linear gain change; never a limiter</li>
+          <li>true peak over the limit, by a linear gain change, unless that gain would take the file out of its loudness range; never a limiter</li>
           <li>two identical channels on a mono category, folded without loss</li>
         </ul>
-        <p class="small">Everything else goes back with its measurement: stereo that is really stereo, clipping already in the file, a cut tail, a seam that jumps, a rate below <span data-field="profile.format.sample_rate" data-unit="khz"></span> kHz, a name the manifest does not know.</p>
+        <p class="small">Everything else goes back with its measurement: stereo that is really stereo, possible clipping, a sound that stops on a step or mid-sound, a seam that jumps, a rate below <span data-field="profile.format.sample_rate" data-unit="khz"></span> kHz, a name the manifest does not know, a file with no sound in it.</p>
         <h3>Run it on a folder</h3>
         <pre class="cmd"><code>git clone https://github.com/fred1433/audio-delivery-check
 cd audio-delivery-check
@@ -126,7 +129,7 @@ node bin/audio-delivery-check.js demo/delivery \
     </div>
     <div class="credits">
       <h3>Where the sounds come from</h3>
-      <p class="small">All CC0. The sources are Ogg and WAV files, converted to WAV to build this demonstration delivery; levels were matched and the defects added on purpose. Every step is listed per file in <code>provenance.json</code>.</p>
+      <p class="small">All CC0. Most sources are Ogg files, converted to WAV to build this demonstration delivery; one is delivered as Ogg, as published. Levels were matched and the defects added on purpose, except the DC step at the end of footstep_stone_01.wav, which is in the source file. Every step is listed per file in <a href="https://github.com/fred1433/audio-delivery-check/blob/main/demo/provenance.json">provenance.json</a>.</p>
       <table class="credit-table" id="credits"><thead><tr><th>File</th><th>Source</th><th>Author</th><th>Licence</th></tr></thead><tbody></tbody></table>
     </div>
   </section>

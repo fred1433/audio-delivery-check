@@ -193,24 +193,52 @@ export function measure(audio, profile, { loop = false } = {}) {
   let lastHead = n - 1; while (lastHead >= 0 && !anyAbove(lastHead, headThr)) lastHead--;
   let lastTail = n - 1; while (lastTail >= 0 && !anyAbove(lastTail, tailThr)) lastTail--;
 
-  // DC offset, clipping, edges
-  const clipLevel = fromDb(P.clipping?.level_dbfs ?? -0.01);
-  const minRun = P.clipping?.min_run ?? 3;
-  let dc = 0, clipRuns = 0, longestRun = 0;
+  // DC offset (mean of the whole file)
+  let dc = 0;
   for (const x of channelData) {
-    let sum = 0, run = 0, sign = 0;
-    for (let i = 0; i < n; i++) {
-      sum += x[i];
-      const s = x[i] >= clipLevel ? 1 : x[i] <= -clipLevel ? -1 : 0;
-      if (s !== 0 && s === sign) run++; else { if (run >= minRun) clipRuns++; run = s ? 1 : 0; }
-      sign = s;
-      if (run > longestRun) longestRun = run;
-    }
-    if (run >= minRun) clipRuns++;
-    dc = Math.max(dc, Math.abs(sum / n));
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += x[i];
+    dc = Math.max(dc, n ? Math.abs(sum / n) : 0);
   }
-  const edgeFirst = Math.max(...channelData.map((x) => Math.abs(x[0])));
-  const edgeLast = Math.max(...channelData.map((x) => Math.abs(x[n - 1])));
+
+  // Clipping: runs of consecutive samples flat at the file's own peak, same sign, within one step
+  // of the file's resolution. A file clipped and then lowered keeps its flat tops below full scale;
+  // a clean crest, even near 0 dBFS, does not stay within one step for three samples.
+  const step = audio.sampleFormat === 'pcm' && audio.bitDepth ? Math.pow(2, 1 - audio.bitDepth) : Math.pow(2, -23);
+  const minRun = P.clipping?.min_run ?? 3;
+  const clipCheck = samplePeak > 0 && toDb(samplePeak) >= (P.clipping?.min_peak_dbfs ?? -20);
+  const flat = samplePeak - step;
+  let clipRuns = 0, longestRun = 0;
+  if (clipCheck) {
+    for (const x of channelData) {
+      let run = 0, sign = 0;
+      for (let i = 0; i < n; i++) {
+        const s = x[i] >= flat ? 1 : x[i] <= -flat ? -1 : 0;
+        if (s !== 0 && s === sign) run++; else { if (run >= minRun) clipRuns++; run = s ? 1 : 0; }
+        sign = s;
+        if (run > longestRun) longestRun = run;
+      }
+      if (run >= minRun) clipRuns++;
+    }
+  }
+
+  // Edges: the first and last sample, and the level and mean of the last few milliseconds.
+  // A sound that stops on a constant offset (a DC step) or while still sounding clicks when it stops.
+  const edgeFirst = n ? Math.max(...channelData.map((x) => Math.abs(x[0]))) : 0;
+  const edgeLast = n ? Math.max(...channelData.map((x) => Math.abs(x[n - 1]))) : 0;
+  const endW = Math.min(n, Math.max(1, Math.round(((P.edges?.end_window_ms ?? 5) / 1000) * rate)));
+  const endW1 = Math.min(n, Math.max(1, Math.round(0.001 * rate)));
+  let endRms = 0, endMean = 0, endRms1 = 0;
+  for (const x of channelData) {
+    let s1 = 0, s2 = 0, s3 = 0;
+    for (let i = n - endW; i < n; i++) { s1 += x[i]; s2 += x[i] * x[i]; }
+    for (let i = n - endW1; i < n; i++) s3 += x[i] * x[i];
+    if (n) {
+      endRms = Math.max(endRms, Math.sqrt(s2 / endW));
+      endMean = Math.max(endMean, Math.abs(s1 / endW));
+      endRms1 = Math.max(endRms1, Math.sqrt(s3 / endW1));
+    }
+  }
 
   // stereo
   let stereo = null;
@@ -231,8 +259,8 @@ export function measure(audio, profile, { loop = false } = {}) {
 
   // loop seam: the step from the last sample to the first, against the steps nearby
   let seam = null;
-  if (loop) {
-    const w = Math.max(4, Math.round(rate * 0.05));
+  if (loop && n >= 16) {
+    const w = Math.min(Math.floor(n / 2), Math.max(4, Math.round(rate * 0.05)));
     let jumpRatio = 0, curveRatio = 0;
     for (const x of channelData) {
       const d1 = [], d2 = [];
@@ -288,8 +316,14 @@ export function measure(audio, profile, { loop = false } = {}) {
     dc_offset_dbfs: round(toDb(dc), 1),
     clipping_runs: clipRuns,
     clipping_longest_run: longestRun >= minRun ? longestRun : 0,
+    clipping_checked: clipCheck,
     first_sample_dbfs: round(toDb(edgeFirst), 1),
     last_sample_dbfs: round(toDb(edgeLast), 1),
+    end_window_ms: round((endW / rate) * 1000, 1),
+    end_level_dbfs: round(toDb(endRms), 1),
+    end_dc_dbfs: round(toDb(endMean), 1),
+    end_level_last_ms_dbfs: round(toDb(endRms1), 1),
+    signal: first < n,
     stereo,
     seam,
     waveform: waveform(channelData),

@@ -1,9 +1,14 @@
 // The demonstration delivery: states, corrections and what must stay untouched.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, mkdtempSync, rmSync, chmodSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { parseWav } from '../src/wav.js';
+import { measure } from '../src/measure.js';
+import { parseProfileYaml } from '../src/profile.js';
+import { cleanLoop48k } from '../demo/source-loop.mjs';
 
 const run = (args) => spawnSync('node', ['bin/audio-delivery-check.js', ...args], { encoding: 'utf8' });
 const report = () => JSON.parse(readFileSync('demo/checked/report.json', 'utf8'));
@@ -18,11 +23,18 @@ test('expected states', () => {
   const byFile = Object.fromEntries(report().files.map((f) => [f.file, f]));
   const states = Object.fromEntries(Object.entries(byFile).map(([k, v]) => [k, v.state]));
   assert.deepEqual(states, {
-    'Door Knock.wav': 'Returned', 'bell_heavy.wav': 'Passed', 'coins_pouch.ogg': 'Returned', 'footstep_stone_01.wav': 'Fixed',
-    'hearth_loop.wav': 'Returned', 'impact_wood_heavy.wav': 'Passed', 'impact_wood_heavy_take2.wav': 'Returned',
-    'metal_clang.wav': 'Fixed', 'pickaxe_stone.wav': 'Passed', 'plank_drop.wav': 'Passed', 'shield_hit.wav': 'Fixed',
-    'ui_confirm.wav': 'Passed', 'ui_notify.wav': 'Returned', 'ui_toggle.wav': 'Passed',
+    'Door Knock.wav': 'Returned', 'bell_heavy.wav': 'Passed', 'coins_pouch.ogg': 'Returned', 'footstep_carpet_01.wav': 'Fixed',
+    'footstep_stone_01.wav': 'Returned', 'hearth_loop.wav': 'Returned', 'impact_wood_light.wav': 'Passed',
+    'impact_wood_light_take2.wav': 'Returned', 'metal_clang.wav': 'Fixed', 'pickaxe_stone.wav': 'Passed', 'plank_drop.wav': 'Passed',
+    'shield_hit.wav': 'Fixed', 'ui_confirm.wav': 'Passed', 'ui_notify.wav': 'Returned', 'ui_toggle.wav': 'Passed',
   });
+  // the source footstep, as published, stops on a constant offset: found, not injected
+  assert.match(byFile['footstep_stone_01.wav'].vendor_line, /Ends on a DC step/);
+  assert.equal(byFile['footstep_stone_01.wav'].provenance.injected_defect, null);
+  // no file shown as Passed or Fixed stops on a step
+  for (const f of report().files.filter((x) => x.state !== 'Returned' && !x.loop)) {
+    assert.ok((f.after || f.before).end_level_dbfs <= -50, `${f.file} ends at ${(f.after || f.before).end_level_dbfs} dBFS`);
+  }
   assert.deepEqual(report().missing.map((m) => m.file), ['door_close.wav']);
 });
 
@@ -40,13 +52,20 @@ test('every fixed file is re-measured within the profile, and only the stated ga
 });
 
 test('returned files are never written; the loop keeps its length', () => {
-  const r = report();
-  const written = readdirSync('demo/checked/fixed');
-  for (const f of r.files.filter((x) => x.state !== 'Fixed')) assert.equal(f.output, null, f.file);
-  assert.equal(written.length, r.files.filter((x) => x.state === 'Fixed').length);
-  const loop = r.files.find((f) => f.loop);
-  assert.equal(loop.state, 'Returned');
-  assert.equal(parseWav(readFileSync('demo/delivery/hearth_loop.wav')).frames, loop.before.frames);
+  const out = mkdtempSync(join(tmpdir(), 'adc-out-'));
+  try {
+    const r = run(['demo/delivery', '--profile', 'profile.yaml', '--manifest', 'demo/manifest.csv', '--out', out]);
+    assert.equal(r.status, 0, r.stderr);
+    const rep = JSON.parse(readFileSync(join(out, 'report.json'), 'utf8'));
+    const written = readdirSync(join(out, 'fixed')).sort();
+    for (const f of rep.files.filter((x) => x.state !== 'Fixed')) assert.equal(f.output, null, f.file);
+    assert.deepEqual(written, rep.files.filter((x) => x.state === 'Fixed').map((x) => x.output.split('/').pop()).sort());
+    const loop = rep.files.find((f) => f.loop);
+    assert.equal(loop.state, 'Returned');
+    assert.equal(parseWav(readFileSync('demo/delivery/hearth_loop.wav')).frames, loop.before.frames);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });
 
 test('the quiet tails are kept and marked Listen, never cut', () => {
@@ -57,16 +76,12 @@ test('the quiet tails are kept and marked Listen, never cut', () => {
 });
 
 test('the source loop is clean at the seam; the delivered one is not', () => {
-  const ref = JSON.parse(execFileSync('node', ['-e', `
-    import('./src/measure.js').then(async ({ measure }) => {
-      const { parseWav } = await import('./src/wav.js');
-      const { parseProfileYaml } = await import('./src/profile.js');
-      const fs = await import('node:fs');
-      const P = parseProfileYaml(fs.readFileSync('profile.yaml', 'utf8'));
-      const m = measure(parseWav(fs.readFileSync('demo/reference/hearth_loop_source_48k.wav')), P, { loop: true });
-      console.log(JSON.stringify(m.seam));
-    });`], { encoding: 'utf8' }));
+  const P = parseProfileYaml(readFileSync('profile.yaml', 'utf8'));
+  const clean = cleanLoop48k();
+  const ref = measure({ ...clean, channels: clean.channelData.length, bitDepth: 32, sampleFormat: 'float', container: 'wav' }, P, { loop: true }).seam;
   assert.ok(ref.jump_ratio < 6 && ref.slope_ratio < 6 && ref.rms_delta_db < 3, JSON.stringify(ref));
+  const loop = report().files.find((f) => f.loop);
+  assert.ok(loop.issues.some((i) => i.code === 'seam'));
 });
 
 test('command line: missing folder, missing profile, unknown option, missing value', () => {
@@ -80,4 +95,19 @@ test('command line: missing folder, missing profile, unknown option, missing val
   assert.equal(r.status, 2); assert.match(r.stderr, /Unknown option/);
   r = run(['no/such/folder', '--profile', 'profile.yaml']);
   assert.equal(r.status, 2); assert.match(r.stderr, /Not a folder/);
+});
+
+test('command line: a folder that cannot be written gives one line and exit code 4', { skip: process.getuid?.() === 0 }, () => {
+  const parent = mkdtempSync(join(tmpdir(), 'adc-ro-'));
+  try {
+    mkdirSync(join(parent, 'locked'));
+    chmodSync(join(parent, 'locked'), 0o500);
+    const r = run(['demo/delivery', '--profile', 'profile.yaml', '--out', join(parent, 'locked', 'out')]);
+    assert.equal(r.status, 4, r.stderr);
+    assert.match(r.stderr, /^Could not write the results to .*permission denied/);
+    assert.equal(r.stderr.trim().split('\n').length, 1);
+  } finally {
+    chmodSync(join(parent, 'locked'), 0o700);
+    rmSync(parent, { recursive: true, force: true });
+  }
 });

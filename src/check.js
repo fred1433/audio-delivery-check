@@ -10,7 +10,7 @@ import { evaluate, stateOf, vendorLine, median, loudnessFor, categoryRule } from
 import { stem, normaliseName } from './profile.js';
 import { decodeWithFfmpeg, probe } from './ffmpeg.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 const AUDIO_EXT = new Set(['.wav', '.ogg', '.oga', '.flac', '.mp3', '.aif', '.aiff', '.m4a', '.opus']);
 
 function readAudio(path) {
@@ -149,24 +149,36 @@ export function checkDelivery(folder, { profile: P, manifest = null, outDir, fix
     if (row.state === 'Fixed' && fix) {
       const r = applyFixes(f.path, f.audio, f.m, row.issues, P);
       const outName = `${stem(entry.expected_as || f.name)}.wav`;
-      const outPath = join(outDir, 'fixed', outName);
-      writeFileSync(outPath, r.bytes);
       const after = parseWav(r.bytes);
       const m2 = measure(after, P, { loop: entry.loop });
       const issues2 = evaluate(m2, entry, P, { median: medians[entry.category] });
-      const fadeFrames = Math.round(((P.head_silence?.fade_in_ms ?? 3) / 1000) * f.audio.sampleRate);
-      row.integrity = integrity(f.audio, after, {
-        trimFrames: r.trimFrames, gainDb: r.gainDb, fadeFrames: r.trimFrames ? fadeFrames : 0,
-        resampled: row.issues.some((i) => i.code === 'sample_rate_high'),
-      });
-      row.after = m2;
-      row.after_issues = issues2;
-      row.fixes_applied = r.done;
-      row.output = `fixed/${outName}`;
       const leftover = issues2.filter((i) => i.action !== 'listen');
+      row.fixes_applied = r.done;
       if (leftover.length) {
+        // the correction did not bring the file into the profile: nothing is written, and the note
+        // names the original cause and what the correction would have left
+        const fixes = row.issues.filter((i) => i.action === 'fix');
+        const did = r.done.filter((d) => !/^(written as|decoded to WAV)/.test(d));
+        row.issues = row.issues.filter((i) => i.action !== 'fix');
+        row.issues.push({
+          code: 'fix_failed', action: 'return',
+          text: `Not corrected: ${fixes.map((i) => i.cause || i.code).join('; ')}. After ${did.join(', ') || 'the correction'}, it would still be out of profile: ${leftover.map((i) => i.text).join(' ')}`,
+        });
+        row.correction_attempt = { fixes_applied: r.done, after: strip(m2), after_issues: issues2 };
+        row.fixes_applied = [];
         row.state = 'Returned';
-        row.issues.push({ code: 'fix_failed', action: 'return', text: `Still out of profile after correction: ${leftover.map((i) => i.code).join(', ')}.` });
+      } else {
+        const outPath = join(outDir, 'fixed', outName);
+        writeFileSync(outPath, r.bytes);
+        const fadeFrames = Math.round(((P.head_silence?.fade_in_ms ?? 3) / 1000) * f.audio.sampleRate);
+        row.integrity = integrity(f.audio, after, {
+          trimFrames: r.trimFrames, gainDb: r.gainDb, fadeFrames: r.trimFrames ? fadeFrames : 0,
+          resampled: row.issues.some((i) => i.code === 'sample_rate_high'),
+        });
+        row.integrity.head_trimmed = r.trimFrames > 0;
+        row.after = m2;
+        row.after_issues = issues2;
+        row.output = `fixed/${outName}`;
       }
     }
     // with --no-fix nothing was corrected: say so rather than "Fixed"
@@ -193,11 +205,13 @@ export function checkDelivery(folder, { profile: P, manifest = null, outDir, fix
       'Integrated loudness: gated per BS.1770-4, only on files of at least the profile minimum duration; shorter files show "too short to integrate".',
       'True peak: 4x oversampling; sample peak shown separately.',
       'Mono files are measured as one channel (no dual-mono +3 dB).',
+      'DC offset is the mean of the whole file, judged only on files of at least the profile minimum duration; on a short hit the mean is mostly the sound\'s own shape. A short sound that stops on an offset is caught by the end check instead.',
       'Checked means measured against a delivery profile. It is not a judgement of the sound: that stays with the ear.',
     ],
     summary: {
       expected: expected.length, received: report.length, passed: count('Passed'), fixed: count('Fixed'), fixable: count('Fixable'), returned: count('Returned'),
       listen: report.filter((r) => r.listen).length, missing: missing.length,
+      unexpected: report.filter((r) => r.issues.some((i) => i.code === 'unexpected')).length,
     },
     category_medians: medians,
     files: report,

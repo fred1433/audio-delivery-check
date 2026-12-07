@@ -1,7 +1,7 @@
 {
- "impact_wood_heavy.wav": {
+ "metal_clang.wav": {
   "source": "Impact Sounds (1.0)",
-  "source_file": "impactWood_heavy_000.ogg",
+  "source_file": "impactMetal_light_000.ogg",
   "url": "https://kenney.nl/assets/impact-sounds",
   "author": "Kenney (kenney.nl)",
   "license": "CC0 1.0 Universal (public domain dedication)",
@@ -10,9 +10,100 @@
   "transformations": [
    "decoded; left channel kept (the two source channels are identical)",
    "resampled 44.1 kHz to 48 kHz",
-   "gain -4.53 dB to a max momentary of -28 LUFS (level-matched with the rest of the lot)",
+   "gain -9.11 dB to a max momentary of -28 LUFS (level-matched with the rest of the lot)",
+   "injected: 80 ms of digital silence prepended",
    "written as 24-bit WAV with TPDF dither",
-   "true peak after these steps: -5.47 dBTP"
+   "true peak after these steps: -10.07 dBTP"
+  ],
+  "injected_defect": "80 ms of digital silence added before the sound.",
+  "note": null
+ },
+ "footstep_stone_01.wav": {
+  "source": "Impact Sounds (1.0)",
+  "source_file": "footstep_concrete_000.ogg",
+  "url": "https://kenney.nl/assets/impact-sounds",
+  "author": "Kenney (kenney.nl)",
+  "license": "CC0 1.0 Universal (public domain dedication)",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "redistribution": "yes",
+  "transformations": [
+   "decoded; left channel kept (the two source channels are identical)",
+   "resampled 44.1 kHz to 48 kHz",
+   "gain -0.53 dB to a max momentary of -29 LUFS (level-matched with the rest of the lot)",
+   "written as 24-bit WAV with TPDF dither",
+   "true peak after these steps: -1.45 dBTP"
+  ],
+  "injected_defect": null,
+  "note": "Nothing added: the source file as published ends on a constant offset, a DC step. Level matched 1 LU under the lot so that its true peak stays under -1 dBTP."
+ },
+ "footstep_carpet_01.wav": {
+  "source": "Impact Sounds (1.0)",
+  "source_file": "footstep_carpet_000.ogg",
+  "url": "https://kenney.nl/assets/impact-sounds",
+  "author": "Kenney (kenney.nl)",
+  "license": "CC0 1.0 Universal (public domain dedication)",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "redistribution": "yes",
+  "transformations": [
+   "decoded; left channel kept (the two source channels are identical)",
+   "resampled 44.1 kHz to 48 kHz",
+   "injected: gain 0.68 dB, so the true peak lands at -0.4 dBTP",
+   "written as 24-bit WAV with TPDF dither",
+   "true peak after these steps: -0.40 dBTP"
+  ],
+  "injected_defect": "True peak above -1 dBTP: level set so that its sharp transient peaks at -0.4 dBTP.",
+  "note": null
+ },
+ "impact_wood_light.wav": {
+  "source": "Impact Sounds (1.0)",
+  "source_file": "impactWood_light_000.ogg",
+  "url": "https://kenney.nl/assets/impact-sounds",
+  "author": "Kenney (kenney.nl)",
+  "license": "CC0 1.0 Universal (public domain dedication)",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "redistribution": "yes",
+  "transformations": [
+   "decoded; left channel kept (the two source channels are identical)",
+   "resampled 44.1 kHz to 48 kHz",
+   "gain -3.02 dB to a max momentary of -28 LUFS (level-matched with the rest of the lot)",
+   "written as 24-bit WAV with TPDF dither",
+   "true peak after these steps: -4.13 dBTP"
+  ],
+  "injected_defect": null,
+  "note": null
+ },
+ "shield_hit.wav": {
+  "source": "Impact Sounds (1.0)",
+  "source_file": "impactPlate_light_003.ogg",
+  "url": "https://kenney.nl/assets/impact-sounds",
+  "author": "Kenney (kenney.nl)",
+  "license": "CC0 1.0 Universal (public domain dedication)",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "redistribution": "yes",
+  "transformations": [
+   "decoded; left channel kept (the two source channels are identical)",
+   "resampled 44.1 kHz to 48 kHz",
+   "gain -4.83 dB to a max momentary of -28 LUFS (level-matched with the rest of the lot)",
+   "injected: written as 16-bit stereo, the same dithered samples in both channels",
+   "true peak after these steps: -5.88 dBTP"
+  ],
+  "injected_defect": "Delivered as 16-bit stereo with two identical channels.",
+  "note": null
+ },
+ "bell_heavy.wav": {
+  "source": "Impact Sounds (1.0)",
+  "source_file": "impactBell_heavy_000.ogg",
+  "url": "https://kenney.nl/assets/impact-sounds",
+  "author": "Kenney (kenney.nl)",
+  "license": "CC0 1.0 Universal (public domain dedication)",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "redistribution": "yes",
+  "transformations": [
+   "decoded; left channel kept (the two source channels are identical)",
+   "resampled 44.1 kHz to 48 kHz",
+   "gain -6.21 dB to a max momentary of -28 LUFS (level-matched with the rest of the lot)",
+   "written as 24-bit WAV with TPDF dither",
+   "true peak after these steps: -7.35 dBTP"
   ],
   "injected_defect": null,
   "note": null
@@ -35,24 +126,6 @@
   "injected_defect": null,
   "note": null
  },
- "bell_heavy.wav": {
-  "source": "Impact Sounds (1.0)",
-  "source_file": "impactBell_heavy_000.ogg",
-  "url": "https://kenney.nl/assets/impact-sounds",
-  "author": "Kenney (kenney.nl)",
-  "license": "CC0 1.0 Universal (public domain dedication)",
-  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "redistribution": "yes",
-  "transformations": [
-   "decoded; left channel kept (the two source channels are identical)",
-   "resampled 44.1 kHz to 48 kHz",
-   "gain -6.21 dB to a max momentary of -28 LUFS (level-matched with the rest of the lot)",
-   "written as 24-bit WAV with TPDF dither",
-   "true peak after these steps: -7.35 dBTP"
-  ],
-  "injected_defect": null,
-  "note": null
- },
  "plank_drop.wav": {
   "source": "Impact Sounds (1.0)",
   "source_file": "impactPlank_medium_001.ogg",
@@ -69,61 +142,6 @@
    "true peak after these steps: -9.66 dBTP"
   ],
   "injected_defect": null,
-  "note": null
- },
- "footstep_stone_01.wav": {
-  "source": "Impact Sounds (1.0)",
-  "source_file": "footstep_concrete_000.ogg",
-  "url": "https://kenney.nl/assets/impact-sounds",
-  "author": "Kenney (kenney.nl)",
-  "license": "CC0 1.0 Universal (public domain dedication)",
-  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "redistribution": "yes",
-  "transformations": [
-   "decoded; left channel kept (the two source channels are identical)",
-   "resampled 44.1 kHz to 48 kHz",
-   "injected: gain 0.52 dB, so the true peak lands at -0.4 dBTP",
-   "written as 24-bit WAV with TPDF dither",
-   "true peak after these steps: -0.40 dBTP"
-  ],
-  "injected_defect": "True peak above -1 dBTP: level set so that its sharp transient peaks at -0.4 dBTP.",
-  "note": null
- },
- "metal_clang.wav": {
-  "source": "Impact Sounds (1.0)",
-  "source_file": "impactMetal_medium_000.ogg",
-  "url": "https://kenney.nl/assets/impact-sounds",
-  "author": "Kenney (kenney.nl)",
-  "license": "CC0 1.0 Universal (public domain dedication)",
-  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "redistribution": "yes",
-  "transformations": [
-   "decoded; left channel kept (the two source channels are identical)",
-   "resampled 44.1 kHz to 48 kHz",
-   "gain -4.95 dB to a max momentary of -28 LUFS (level-matched with the rest of the lot)",
-   "injected: 80 ms of digital silence prepended",
-   "written as 24-bit WAV with TPDF dither",
-   "true peak after these steps: -6.11 dBTP"
-  ],
-  "injected_defect": "80 ms of digital silence added before the sound.",
-  "note": null
- },
- "shield_hit.wav": {
-  "source": "Impact Sounds (1.0)",
-  "source_file": "impactPlate_light_003.ogg",
-  "url": "https://kenney.nl/assets/impact-sounds",
-  "author": "Kenney (kenney.nl)",
-  "license": "CC0 1.0 Universal (public domain dedication)",
-  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "redistribution": "yes",
-  "transformations": [
-   "decoded; left channel kept (the two source channels are identical)",
-   "resampled 44.1 kHz to 48 kHz",
-   "gain -4.83 dB to a max momentary of -28 LUFS (level-matched with the rest of the lot)",
-   "injected: written as 16-bit stereo, the same dithered samples in both channels",
-   "true peak after these steps: -5.88 dBTP"
-  ],
-  "injected_defect": "Delivered as 16-bit stereo with two identical channels.",
   "note": null
  },
  "Door Knock.wav": {
@@ -144,9 +162,9 @@
   "injected_defect": "Named \"Door Knock.wav\" where the manifest expects door_knock.wav.",
   "note": null
  },
- "impact_wood_heavy_take2.wav": {
+ "impact_wood_light_take2.wav": {
   "source": "Impact Sounds (1.0)",
-  "source_file": "impactWood_heavy_003.ogg",
+  "source_file": "impactWood_light_002.ogg",
   "url": "https://kenney.nl/assets/impact-sounds",
   "author": "Kenney (kenney.nl)",
   "license": "CC0 1.0 Universal (public domain dedication)",
@@ -155,9 +173,9 @@
   "transformations": [
    "decoded; left channel kept (the two source channels are identical)",
    "resampled 44.1 kHz to 48 kHz",
-   "gain -4.25 dB to a max momentary of -28 LUFS (level-matched with the rest of the lot)",
+   "gain -3.16 dB to a max momentary of -28 LUFS (level-matched with the rest of the lot)",
    "written as 24-bit WAV with TPDF dither",
-   "true peak after these steps: -5.17 dBTP"
+   "true peak after these steps: -4.25 dBTP"
   ],
   "injected_defect": "A file nobody asked for: not in the manifest.",
   "note": null
@@ -166,7 +184,7 @@
   "source": "RPG Audio",
   "source_file": "handleCoins.ogg",
   "url": "https://kenney.nl/assets/rpg-audio",
-  "author": "Kenney Vleugels (kenney.nl)",
+  "author": "Kenney (kenney.nl)",
   "license": "CC0 1.0 Universal (public domain dedication)",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
   "redistribution": "yes",

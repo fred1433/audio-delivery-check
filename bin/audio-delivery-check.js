@@ -60,14 +60,25 @@ try {
 if (!profile.format || !profile.categories) fail('The profile needs a "format" and a "categories" section.');
 
 const out = resolve(opts.out);
-mkdirSync(out, { recursive: true });
-const result = checkDelivery(folder, { profile, manifest, outDir: out, fix: opts.fix, provenance });
-writeFileSync(join(out, 'report.json'), JSON.stringify(result, null, 1) + '\n');
-writeFileSync(join(out, 'report.csv'), toCsv(result));
+let result;
+try {
+  mkdirSync(out, { recursive: true });
+  result = checkDelivery(folder, { profile, manifest, outDir: out, fix: opts.fix, provenance });
+  writeFileSync(join(out, 'report.json'), JSON.stringify(result, null, 1) + '\n');
+  writeFileSync(join(out, 'report.csv'), toCsv(result));
+} catch (e) {
+  // a folder that cannot be written, a full disk: one line and exit code 4, not a stack trace
+  const p = e && typeof e.path === 'string' ? resolve(e.path) : '';
+  if (e && e.syscall && p && (p.startsWith(out) || out.startsWith(p))) {
+    process.stderr.write(`Could not write the results to ${e.path || out}: ${e.code}${e.code === 'EACCES' || e.code === 'EPERM' ? ' (permission denied)' : ''}. Choose another folder with --out.\n`);
+    process.exit(4);
+  }
+  throw e;
+}
 
 const s = result.summary;
 process.stdout.write(`${s.received} received, ${s.passed} passed, ${opts.fix ? `${s.fixed} fixed` : `${s.fixable} fixable (--no-fix: nothing written)`}, ${s.returned} returned`
-  + (manifest ? `, ${s.missing} missing of ${s.expected} expected` : ', no manifest given')
+  + (manifest ? `, ${s.missing} missing of ${s.expected} expected, ${s.unexpected} unexpected` : ', no manifest given')
   + (s.listen ? `; ${s.listen} marked to listen` : '') + `\nReport: ${join(out, 'report.json')}\n`);
 for (const r of result.files) if (r.vendor_line) process.stdout.write(`  returned  ${r.vendor_line}\n`);
 for (const m of result.missing) process.stdout.write(`  missing   ${m.file}\n`);
