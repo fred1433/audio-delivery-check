@@ -273,7 +273,8 @@ document.addEventListener('click', async (e) => {
     play.setAttribute('aria-pressed', 'true');
     play.querySelector('.pl').textContent = 'Stop';
     audio.addEventListener('ended', () => { if (current && current.audio === audio) stopCurrent(); });
-    audio.play().catch(() => stopCurrent());
+    // a play() cut short by switching to another player rejects later: only reset this player
+    audio.play().catch(() => { if (current && current.audio === audio) stopCurrent(); });
     return;
   }
   const copy = e.target.closest('.copy');
