@@ -82,7 +82,7 @@ h3 { font: 600 18px/1.3 var(--serif); font-variation-settings: 'opsz' 24; margin
 .file button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .file .cat { display: block; font-size: 13px; color: var(--ink-2); margin-top: 2px; }
 .file .listen-tag { color: var(--gold); font-style: italic; font-family: var(--serif); }
-.wave svg { display: block; width: 100%; height: 40px; }
+.wave svg { display: block; width: 100%; height: 40px; overflow: visible; }
 .num { text-align: right; font-size: 15px; white-space: nowrap; }
 .num small, .fmt small { display: block; font-size: 11.5px; color: var(--ink-3); line-height: 1.2; }
 .num .over { color: var(--terra); font-weight: 600; }
@@ -202,11 +202,14 @@ h3 { font: 600 18px/1.3 var(--serif); font-variation-settings: 'opsz' 24; margin
   .num::before, .fmt::before { content: attr(data-label); display: block; font-size: 11.5px; color: var(--ink-3); }
   .missing .absent { grid-column: 2 / -1; }
   .row.open .entry { grid-template-columns: 1fr; gap: 0; padding-left: 38px; }
-  .intake-grid, .method-grid { grid-template-columns: 1fr; gap: 24px; }
+  .intake-grid, .method-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .intake-out .row-line { grid-template-columns: minmax(0, 1fr) 104px; grid-template-areas: 'file stamp' 'wave wave' 'tp loud' 'head fmt'; }
   .measured { grid-template-columns: repeat(2, auto); }
   .colophon { padding: 22px 20px 48px; }
   .credit-table th:nth-child(3), .credit-table td:nth-child(3) { display: none; }
+  .credit-table { table-layout: fixed; }
+  .credit-table td { overflow-wrap: anywhere; }
+  .credit-table th:last-child { width: 64px; }
 }
 @media (max-width: 420px) {
   h1 { font-size: 38px; }
