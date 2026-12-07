@@ -74,6 +74,13 @@ function waveSvg(m, issues, { w = 240, h = 40, loop = false, cls = '' } = {}) {
     const tw = Math.max(2, ((m.tail_silence_ms / 1000) / dur) * w);
     marks += `<rect x="${w - tw}" y="1" width="${tw}" height="${h - 2}" fill="url(#hatch-gold)" opacity="0.8"/>`;
   }
+  if (codes.has('edge_end')) {
+    // where the sound stops on a step: a terracotta tick from the centre line to the last level
+    const lastV = Math.abs(wf.min[n - 1]) > Math.abs(wf.max[n - 1]) ? wf.min[n - 1] : wf.max[n - 1];
+    const ly = y(lastV), lx = w - (h > 60 ? 2.5 : 1.5);
+    marks += `<line x1="${lx}" x2="${lx}" y1="${mid}" y2="${ly}" stroke="#B54434" stroke-width="${h > 60 ? 3 : 2}" vector-effect="non-scaling-stroke"/>`;
+    marks += `<circle cx="${lx}" cy="${ly}" r="${h > 60 ? 4.5 : 2.6}" fill="#B54434"/>`;
+  }
   if (loop) {
     const bad = codes.has('seam');
     marks += `<circle cx="${w - 1}" cy="${mid}" r="${h * 0.42}" fill="none" stroke="${bad ? '#B54434' : '#B38728'}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`;
